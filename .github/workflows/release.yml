@@ -1,0 +1,50 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build macOS
+        run: flutter build macos --release
+        env:
+          CODE_SIGN_IDENTITY: ''
+          CODE_SIGNING_REQUIRED: NO
+          CODE_SIGNING_ALLOWED: NO
+
+      - name: Create DMG
+        run: |
+          APP="build/macos/Build/Products/Release/JSON Prettier.app"
+          DMG="JSON-Prettier-${{ github.ref_name }}.dmg"
+          mkdir staging
+          cp -r "$APP" staging/
+          ln -s /Applications staging/Applications
+          hdiutil create \
+            -volname "JSON Prettier ${{ github.ref_name }}" \
+            -srcfolder staging \
+            -ov \
+            -format UDZO \
+            "$DMG"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: "*.dmg"
+          generate_release_notes: true
